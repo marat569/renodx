@@ -7,6 +7,7 @@
 #define DEBUG_LEVEL_0
 
 #include <algorithm>
+#include <array>
 #include <optional>
 
 #include <deps/imgui/imgui.h>
@@ -132,19 +133,20 @@ static ParsedKeybind ParseKeybind(const std::string& str) {
   return kb;
 }
 
-static std::string ReadPresetKeybind(int preset_num) {
-  const std::string section = renodx::utils::settings::global_name + "-preset" + std::to_string(preset_num);
-  char buf[128] = "";
-  size_t size = sizeof(buf);
-  if (reshade::get_config_value(nullptr, section.c_str(), "PresetKeybind", buf, &size)) {
-    return std::string(buf);
-  }
-  return "";
-}
+static std::array<std::string, 4> s_cached_keybinds = {};
+static std::array<ParsedKeybind, 4> s_cached_parsed_keybinds = {};
+static bool s_has_any_keybind = false;
 
 static void WritePresetKeybind(int preset_num, const std::string& value) {
   const std::string section = renodx::utils::settings::global_name + "-preset" + std::to_string(preset_num);
   reshade::set_config_value(nullptr, section.c_str(), "PresetKeybind", value.c_str());
+  if (preset_num >= 1 && preset_num <= 3) {
+    s_cached_keybinds[preset_num] = value;
+    s_cached_parsed_keybinds[preset_num] = ParseKeybind(value);
+    s_has_any_keybind = (s_cached_parsed_keybinds[1].vk != 0
+                         || s_cached_parsed_keybinds[2].vk != 0
+                         || s_cached_parsed_keybinds[3].vk != 0);
+  }
 }
 
 static void SwitchPreset(int target_preset) {
@@ -806,13 +808,17 @@ renodx::utils::settings::Settings info_settings = {
                 }
               }
             } else {
-              std::string cur = ReadPresetKeybind(P);
-              const char* btn_label = cur.empty() ? "Bind" : cur.c_str();
-              if (ImGui::Button(btn_label)) s_capturing[P] = true;
+              const std::string& cur = s_cached_keybinds[P];
+              const char* btn_label = (cur.empty() ? "Bind" : cur.c_str());
+              if (ImGui::Button(btn_label)) {
+                s_capturing[P] = true;
+              }
               if (!cur.empty()) {
-                if (!cur.empty()) ImGui::SetItemTooltip("Click to rebind. Current: %s", cur.c_str());
+                ImGui::SetItemTooltip("Click to rebind. Current: %s", cur.c_str());
                 ImGui::SameLine(0, 2.f);
-                if (ImGui::Button("x")) WritePresetKeybind(P, "");
+                if (ImGui::Button("x")) {
+                  WritePresetKeybind(P, "");
+                }
               }
             }
             ImGui::PopID();
@@ -945,29 +951,26 @@ bool fired_on_init_swapchain = false;
 
 // start keybind code
 void OnOverlay(reshade::api::effect_runtime* /*runtime*/) {
-  if (s_capturing[1] || s_capturing[2] || s_capturing[3]) return;
+  if (!s_has_any_keybind || s_capturing[1] || s_capturing[2] || s_capturing[3]) return;
 
   for (int P = 1; P <= 3; P++) {
-    std::string bind = ReadPresetKeybind(P);
-    if (bind.empty()) continue;
-    ParsedKeybind kb = ParseKeybind(bind);
+    const ParsedKeybind& kb = s_cached_parsed_keybinds[P];
     if (kb.vk == 0) continue;
 
-    bool key_down = (GetAsyncKeyState(kb.vk) & 0x8000) != 0;
-    bool ctrl_held = (GetAsyncKeyState(VK_LCONTROL) & 0x8000) || (GetAsyncKeyState(VK_RCONTROL) & 0x8000);
-    bool alt_held = (GetAsyncKeyState(VK_LMENU) & 0x8000) || (GetAsyncKeyState(VK_RMENU) & 0x8000);
-    bool shift_held = (GetAsyncKeyState(VK_LSHIFT) & 0x8000) || (GetAsyncKeyState(VK_RSHIFT) & 0x8000);
+    bool pressed = false;
+    if ((GetAsyncKeyState(kb.vk) & 0x8000) != 0) {
+      const bool ctrl_held = ((GetAsyncKeyState(VK_LCONTROL) & 0x8000) != 0)
+                             || ((GetAsyncKeyState(VK_RCONTROL) & 0x8000) != 0);
+      const bool alt_held = ((GetAsyncKeyState(VK_LMENU) & 0x8000) != 0)
+                            || ((GetAsyncKeyState(VK_RMENU) & 0x8000) != 0);
+      const bool shift_held = ((GetAsyncKeyState(VK_LSHIFT) & 0x8000) != 0)
+                              || ((GetAsyncKeyState(VK_RSHIFT) & 0x8000) != 0);
+      pressed = (kb.ctrl == ctrl_held) && (kb.alt == alt_held) && (kb.shift == shift_held);
+    }
 
-    bool mods_ok = true;
-    if (kb.ctrl && !ctrl_held) mods_ok = false;
-    if (kb.alt && !alt_held) mods_ok = false;
-    if (kb.shift && !shift_held) mods_ok = false;
-    if (!kb.ctrl && ctrl_held) mods_ok = false;
-    if (!kb.alt && alt_held) mods_ok = false;
-    if (!kb.shift && shift_held) mods_ok = false;
-
-    bool pressed = key_down && mods_ok;
-    if (pressed && !s_prev_pressed[P]) SwitchPreset(P);
+    if (pressed && !s_prev_pressed[P]) {
+      SwitchPreset(P);
+    }
     s_prev_pressed[P] = pressed;
   }
 }
@@ -2583,6 +2586,21 @@ BOOL APIENTRY DllMain(HMODULE h_module, DWORD fdw_reason, LPVOID lpv_reserved) {
 
       reshade::register_event<reshade::addon_event::init_swapchain>(OnInitSwapchain);
       // start keybind code
+      s_has_any_keybind = false;
+      for (int preset_num = 1; preset_num <= 3; ++preset_num) {
+        const std::string section = renodx::utils::settings::global_name + "-preset" + std::to_string(preset_num);
+        char buf[128] = "";
+        size_t size = sizeof(buf);
+        if (reshade::get_config_value(nullptr, section.c_str(), "PresetKeybind", buf, &size)) {
+          s_cached_keybinds[preset_num] = buf;
+        } else {
+          s_cached_keybinds[preset_num].clear();
+        }
+        s_cached_parsed_keybinds[preset_num] = ParseKeybind(s_cached_keybinds[preset_num]);
+        if (s_cached_parsed_keybinds[preset_num].vk != 0) {
+          s_has_any_keybind = true;
+        }
+      }
       reshade::register_event<reshade::addon_event::reshade_overlay>(OnOverlay);
       // end keybind code
 

@@ -1728,6 +1728,18 @@ const std::unordered_map<std::string, GameSettings> GAME_SETTINGS = {
             {"OverrideBlackClip", 2.f},
         },
     },
+    {
+        "EXODUS Demo",
+        GameSettings{
+            {
+                {"Set_Path", 0.f},
+            },
+            {},
+            {
+                0xFBE0C59D,  // Bink2 cutscene YCbCr -> PQ
+            },
+        },
+    },
 
 };
 

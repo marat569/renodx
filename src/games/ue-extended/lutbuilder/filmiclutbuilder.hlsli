@@ -508,12 +508,12 @@ float3 SampleLUTSRGBInSRGBOut(Texture2D<float4> lut_texture, SamplerState lut_sa
   renodx::lut::Config lut_config = CreateSRGBInSRGBOutLUTConfig();
 
   float3 lut_input_color = renodx::lut::ConvertInput(color_input, lut_config);
-  float3 lut_output_color = SamplePacked1DLut(lut_input_color, lut_config.lut_sampler, lut_texture, cb_config);
+  float3 lut_output_color = SamplePacked1DLut(lut_input_color, lut_sampler, lut_texture, cb_config);
   float3 color_output = renodx::lut::LinearOutput(lut_output_color, lut_config);
 
   [branch]
   if (lut_config.scaling != 0.f) {
-    float3 lut_black = SamplePacked1DLut(float3(0, 0, 0), lut_config.lut_sampler, lut_texture, cb_config);
+    float3 lut_black = SamplePacked1DLut(float3(0, 0, 0), lut_sampler, lut_texture, cb_config);
     float3 lut_black_linear = renodx::lut::LinearOutput(lut_black, lut_config);
     float lut_black_y = max(0, renodx::color::y::from::BT709(lut_black_linear));
     if (lut_black_y > 0.f) {

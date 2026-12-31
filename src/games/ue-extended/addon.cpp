@@ -1452,7 +1452,22 @@ const std::unordered_map<std::string, GameSettings> GAME_SETTINGS = {
     {
         "Lies of P",
         GameSettings{
-            {"Set_Path", 0.f},
+            {
+                {"Set_Path", 0.f},
+            },
+            {
+                new renodx::utils::settings::Setting{
+                    .key = "RemoveHDRGrade",
+                    .binding = &shader_injection.custom_slider_1,
+                    .value_type = renodx::utils::settings::SettingValueType::BOOLEAN,
+                    .default_value = 1.f,
+                    .label = "Remove HDR-Only Grade",
+                    .section = "Lies of P",
+                    .tooltip = "Lies of P adds a contrast and color grade of its own when HDR is on, which makes shadows darker than in SDR. This removes it.\n"
+                               "Changes show once the LUT is rebuilt: warp, or move the Brightness slider in the game's own settings.",
+                    .is_enabled = []() { return shader_injection.tone_map_type != 0.f || vanilla_tone_map_mode == 0.f; },
+                },
+            },
         },
     },
     {

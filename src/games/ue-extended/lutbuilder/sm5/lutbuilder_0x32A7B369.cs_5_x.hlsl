@@ -1,5 +1,6 @@
 // Found in Lies of P (UE 4.27)
 
+#include "../../games/liesofp/hdrgrade.hlsli"
 #include "../lutbuilderoutput.hlsli"
 
 // ---- Created with 3Dmigoto v1.3.16 on Sat Jun  7 23:50:43 2025
@@ -29,6 +30,8 @@ void main(uint3 vThreadID: SV_DispatchThreadID) {
   float4 r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11;
   uint4 bitmask, uiDest;
   float4 fDest;
+
+  const HDRGrade hdr_grade = GetHDRGrade(asuint(cb0[65].z));
 
   // Needs manual fix for instruction:
   // unknown dcl_: dcl_thread_group 8, 8, 8
@@ -78,7 +81,9 @@ void main(uint3 vThreadID: SV_DispatchThreadID) {
   r0.w = dot(r0.xyz, float3(0.272228718, 0.674081743, 0.0536895171));
   r1.xyzw = cb0[50].xyzw * cb0[45].xyzw;
   r2.xyzw = cb0[51].xyzw * cb0[46].xyzw;
+  r2.w /= hdr_grade.contrast;
   r3.xyzw = cb0[52].xyzw * cb0[47].xyzw;
+  r3.w /= hdr_grade.shadow_gamma;
   r4.xyzw = cb0[53].xyzw * cb0[48].xyzw;
   r5.xyzw = cb0[54].xyzw + cb0[49].xyzw;
   r1.xyz = r1.xyz * r1.www;
@@ -105,7 +110,9 @@ void main(uint3 vThreadID: SV_DispatchThreadID) {
   r1.w = r1.w * r1.w;
   r1.w = -r2.x * r1.w + 1;
   r2.xyzw = cb0[60].xyzw * cb0[45].xyzw;
+  r2.y /= hdr_grade.highlight_green_saturation;
   r3.xyzw = cb0[61].xyzw * cb0[46].xyzw;
+  r3.w /= hdr_grade.contrast;
   r4.xyzw = cb0[62].xyzw * cb0[47].xyzw;
   r5.xyzw = cb0[63].xyzw * cb0[48].xyzw;
   r6.xyzw = cb0[64].xyzw + cb0[49].xyzw;
@@ -135,6 +142,7 @@ void main(uint3 vThreadID: SV_DispatchThreadID) {
   r3.y = r3.x * r2.w;
   r4.xyzw = cb0[55].xyzw * cb0[45].xyzw;
   r5.xyzw = cb0[56].xyzw * cb0[46].xyzw;
+  r5.w /= hdr_grade.contrast;
   r6.xyzw = cb0[57].xyzw * cb0[47].xyzw;
   r7.xyzw = cb0[58].xyzw * cb0[48].xyzw;
   r8.xyzw = cb0[59].xyzw + cb0[49].xyzw;

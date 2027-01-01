@@ -1,4 +1,4 @@
-// Infinity Nikki (UE 5.4.4)
+// Infinity Nikki (UE 5.4.4), PAYDAY 3 (UE 5.5.4)
 
 #include "../lutbuilderoutput.hlsli"
 

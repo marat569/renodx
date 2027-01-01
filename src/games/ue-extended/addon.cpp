@@ -1057,6 +1057,16 @@ void AddQueensDomainUpgrades() {
   });
 }
 
+// The sharpening pass writes to a compute texture that is copied to the swapchain, so both need the same format.
+void AddPayday3Upgrades() {
+  renodx::mods::swapchain::swap_chain_upgrade_targets.push_back({
+      .old_format = reshade::api::format::b8g8r8a8_typeless,
+      .new_format = reshade::api::format::r16g16b16a16_float,
+      .use_resource_view_cloning = true,
+      .usage_include = reshade::api::resource_usage::unordered_access,
+  });
+}
+
 void AddGamePatches() {
   auto process_path = renodx::utils::platform::GetCurrentProcessPath();
   auto filename = process_path.filename().string();
@@ -1072,6 +1082,8 @@ void AddGamePatches() {
     AddMixtapeUpgrades();
   } else if (product_name == "Queens Domain") {
     AddQueensDomainUpgrades();
+  } else if (product_name == "PAYDAY 3") {
+    AddPayday3Upgrades();
   } else {
     return;
   }
@@ -1337,6 +1349,19 @@ const std::unordered_map<std::string, GameSettings> GAME_SETTINGS = {
         "MechWarrior 5: Mercenaries",
         GameSettings{
             {"Upgrade_B8G8R8A8_TYPELESS", UPGRADE_TYPE_OUTPUT_SIZE},
+        },
+    },
+    {
+        "PAYDAY 3",  // No in-game HDR option, and forcing HDR in Engine.ini corrupts menu backgrounds
+        GameSettings{
+            {
+                {"Set_Path", 1.f},
+                {"Upgrade_B8G8R8A8_TYPELESS", UPGRADE_TYPE_OUTPUT_SIZE},
+            },
+            {},
+            {
+                0xC92024B8,  // NVIDIA Image Scaling sharpening
+            },
         },
     },
     {

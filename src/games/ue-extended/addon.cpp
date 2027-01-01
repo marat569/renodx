@@ -1979,6 +1979,40 @@ void OnPushDescriptors(
   }
 }
 
+// LUTs are only tagged on the SDR path, where the swapchain module runs, so native HDR LUTs are matched by shape.
+bool IsLutResourceView(const reshade::api::resource_view& view) {
+  if (renodx::utils::resource::GetResourceTag(view) == 1.f) return true;
+
+  reshade::api::resource resource = {0u};
+  renodx::utils::resource::GetResourceViewInfo(view, [&resource](const renodx::utils::resource::ResourceViewInfo& info) {
+    if (!info.destroyed) {
+      resource = info.original_resource;
+    }
+  });
+  if (resource.handle == 0u) return false;
+
+  bool is_lut = false;
+  renodx::utils::resource::GetResourceInfo(resource, [&is_lut](const renodx::utils::resource::ResourceInfo& info) {
+    if (info.destroyed) return;
+    const auto& texture = info.desc.texture;
+    if (texture.height < 16u || texture.height > 64u) return;
+
+    const bool is_volume = info.desc.type == reshade::api::resource_type::texture_3d
+                           && texture.width == texture.height
+                           && texture.depth_or_layers == texture.height;
+    const bool is_unwrapped = info.desc.type == reshade::api::resource_type::texture_2d
+                              && texture.width == texture.height * texture.height;
+    is_lut = is_volume || is_unwrapped;
+    if (is_lut) {
+      std::stringstream s;
+      s << "Found untagged LUT: " << texture.width << "x" << texture.height << "x" << texture.depth_or_layers;
+      s << ", format: " << texture.format;
+      reshade::log::message(reshade::log::level::debug, s.str().c_str());
+    }
+  });
+  return is_lut;
+}
+
 bool OnDraw(
     reshade::api::command_list* cmd_list,
     uint32_t vertex_count,
@@ -2003,8 +2037,7 @@ bool OnDraw(
 
   auto* device = cmd_list->get_device();
   for (auto render_target : swapchain_state->current_render_targets) {
-    auto resource_tag = renodx::utils::resource::GetResourceTag(render_target);
-    if (resource_tag == 1.f) {
+    if (IsLutResourceView(render_target)) {
       found_lut_render_target = true;
       break;
     }
@@ -2223,10 +2256,7 @@ bool OnDispatch(
   if (pair == compute_uav_binds.end()) return false;
   auto uav_view = pair->second;
   if (uav_view.handle == 0u) return false;
-  auto* uav_view_info = renodx::utils::resource::GetResourceViewInfo(uav_view);
-  if (uav_view_info == nullptr) return false;
-  if (uav_view_info->resource_info == nullptr) return false;
-  if (uav_view_info->resource_info->resource_tag != 1.f) return false;
+  if (!IsLutResourceView(uav_view)) return false;
 
   reshade::log::message(
       reshade::log::level::debug,
